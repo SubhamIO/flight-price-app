@@ -155,6 +155,66 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# 1. Google's verdict and usual range
+st.subheader("Is this a good price?")
+level = insights.get("price_level")
+usual = insights.get("typical_price_range")
+if level:
+    st.write(f"Google rates this fare as **{level}**.")
+if usual:
+    low, high = usual
+    start, end = min(low, current) * 0.9, max(high, current) * 1.1
+    pos = lambda v: (v - start) / (end - start) * 100
+    st.markdown(
+        f'<div style="position:relative;height:14px;border-radius:7px;background:rgba(128,128,128,.25)">'
+        f'<div style="position:absolute;left:{pos(low)}%;width:{pos(high) - pos(low)}%;'
+        f'height:14px;background:#8FE3B0"></div>'
+        f'<div style="position:absolute;left:{pos(current)}%;top:-4px;width:6px;height:22px;'
+        f'margin-left:-3px;border-radius:3px;background:#2F80ED"></div></div>',
+        unsafe_allow_html=True,
+    )
+    st.caption(f"Usual range (green): ₹{low:,} to ₹{high:,}. Blue marker: ₹{current:,}.")
+else:
+    st.caption("Google has no usual range for this search.")
+
+# 2. Price change
+older = df[df["date"] <= today - dt.timedelta(days=7)]
+if not older.empty:
+    diff = int(current - older["price"].iloc[-1])
+    st.metric(
+        "Change since a week ago",
+        f"₹{current:,}",
+        delta=f"{diff:+,}" if diff else "No change",
+        delta_color="inverse" if diff else "off",
+    )
+
+# 3. Non-stop vs cheapest overall
+priced = [f for f in flights if "price" in f and f.get("flights")]
+if priced:
+    st.subheader("Cheapest vs non-stop")
+    cheapest = min(priced, key=lambda f: f["price"])
+    direct = min((f for f in priced if len(f["flights"]) == 1),
+                 key=lambda f: f["price"], default=None)
+
+    def show(col, title, f):
+        mins = f.get("total_duration", 0)
+        stops = len(f["flights"]) - 1
+        col.metric(title, f"₹{f['price']:,}")
+        col.caption(f"{f['flights'][0].get('airline', '')}, {mins // 60}h {mins % 60}m, "
+                    f"{'non-stop' if not stops else f'{stops} stop(s)'}")
+
+    c1, c2 = st.columns(2)
+    show(c1, "Cheapest overall", cheapest)
+    if direct:
+        show(c2, "Cheapest non-stop", direct)
+        extra = direct["price"] - cheapest["price"]
+        if extra:
+            st.write(f"Flying non-stop costs **₹{extra:,} more**.")
+        else:
+            st.write("The cheapest flight is also non-stop.")
+    else:
+        c2.info("No non-stop flights found.")
+        
 st.subheader("Lowest fare over time")
 if len(df) > 1:
     st.altair_chart(fare_chart(df), width="stretch")
