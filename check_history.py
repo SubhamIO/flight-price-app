@@ -9,7 +9,7 @@ r = requests.get("https://serpapi.com/search", params={
     "type": 2,            # one-way
     "currency": "INR",
     "gl": "in",
-    "api_key": "6390b55635289205bf995865ed740ddaabf992eb2ada54ff621eb0d71572dd43",
+    "api_key": "xxxx",
 }, timeout=60).json()
 
 if "error" in r:
